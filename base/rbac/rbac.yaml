@@ -1,0 +1,53 @@
+---
+# ServiceAccount for the application
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: web-app
+  annotations:
+    # If using AWS IRSA (IAM Roles for Service Accounts):
+    # eks.amazonaws.com/role-arn: arn:aws:iam::ACCOUNT:role/my-role
+automountServiceAccountToken: false  # disable unless needed
+
+---
+# Role — allows reading ConfigMaps in same namespace
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: web-app-role
+rules:
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames: ["web-app-secrets"]  # only this specific secret
+    verbs: ["get"]
+
+---
+# RoleBinding — bind role to service account
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: web-app-rolebinding
+subjects:
+  - kind: ServiceAccount
+    name: web-app
+roleRef:
+  kind: Role
+  name: web-app-role
+  apiGroup: rbac.authorization.k8s.io
+
+---
+# ClusterRole for reading nodes (optional — for metrics collection)
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: web-app-cluster-reader
+rules:
+  - apiGroups: [""]
+    resources: ["nodes"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["metrics.k8s.io"]
+    resources: ["nodes", "pods"]
+    verbs: ["get", "list"]
